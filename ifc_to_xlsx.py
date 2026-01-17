@@ -1,36 +1,31 @@
 import ifcopenshell
+import ifcopenshell.util.element
 import pandas as pd
+import os
 
 
 def extract_ifc_data(ifc_path):
     # Load the IFC file
     ifc_file = ifcopenshell.open(ifc_path)
 
-    # Prepare a dictionary to hold data, keys are element IDs and values are dicts of parameters
+    # Prepare a dictionary to hold data, keys are element IDs
+    # and values are dicts of parameters
     data_dict = {}
 
     # Iterate over all elements in the IFC file
     for element in ifc_file.by_type('IfcProduct'):
-        element_data = {}
+        # Get all attributes using get_info() (faster than iterating __dict__)
+        # Filter out None values to match original behavior
+        element_data = {
+            k: v for k, v in element.get_info().items() if v is not None
+        }
 
-        # Get all attributes and dynamic properties
-        for attr in element.__dict__.keys():
-            try:
-                value = getattr(element, attr)
-                if value is not None:
-                    element_data[attr] = value
-            except AttributeError:
-                continue
-
-        # Additional properties from IsDefinedBy relationships
-        for definition in element.IsDefinedBy:
-            if definition.is_a('IfcRelDefinesByProperties'):
-                property_set = definition.RelatingPropertyDefinition
-                if property_set.is_a('IfcPropertySet'):
-                    for property in property_set.HasProperties:
-                        if property.is_a('IfcPropertySingleValue'):
-                            element_data[
-                                property.Name] = property.NominalValue.wrappedValue if property.NominalValue else None
+        # Get property sets using get_psets() (faster and handles unwrapping)
+        psets = ifcopenshell.util.element.get_psets(element)
+        for properties in psets.values():
+            # Flatten properties into the main dict
+            # Original code flattened all properties directly into element_data
+            element_data.update(properties)
 
         # Store data in the dictionary
         data_dict[element.GlobalId] = element_data
@@ -50,10 +45,16 @@ def create_excel(data_dict, output_path):
     df.to_excel(output_path, index=False)
 
 
-# Specify the path to your IFC file and the desired output Excel file path
-ifc_path = r'C:\Users\dvjak\Documents\GitHub\Utilities\AC20-FZK-Haus.ifc'
-output_excel_path = r'C:\Users\dvjak\Documents\GitHub\Utilities\AC20-FZK-Haus.xlsx'
+if __name__ == "__main__":
+    # Specify the path to your IFC file and the desired output Excel file path
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    ifc_path = os.path.join(base_dir, 'AC20-FZK-Haus.ifc')
+    output_excel_path = os.path.join(base_dir, 'AC20-FZK-Haus.xlsx')
 
-# Extract data and create the Excel file
-data = extract_ifc_data(ifc_path)
-create_excel(data, output_excel_path)
+    # Extract data and create the Excel file
+    if os.path.exists(ifc_path):
+        data = extract_ifc_data(ifc_path)
+        create_excel(data, output_excel_path)
+        print(f"Excel file created at {output_excel_path}")
+    else:
+        print(f"File not found: {ifc_path}")
