@@ -14,7 +14,10 @@ def extract_ifc_data(ifc_path):
         element_data = {}
 
         # Get all attributes and dynamic properties
-        for attr in element.__dict__.keys():
+        # Optimization: Filter out 'id' and 'type' keys to improve performance
+        # by avoiding unnecessary getattr calls and AttributeErrors.
+        keys = [k for k in element.__dict__.keys() if k not in ('id', 'type')]
+        for attr in keys:
             try:
                 value = getattr(element, attr)
                 if value is not None:
@@ -50,10 +53,17 @@ def create_excel(data_dict, output_path):
     df.to_excel(output_path, index=False)
 
 
-# Specify the path to your IFC file and the desired output Excel file path
-ifc_path = r'C:\Users\dvjak\Documents\GitHub\Utilities\AC20-FZK-Haus.ifc'
-output_excel_path = r'C:\Users\dvjak\Documents\GitHub\Utilities\AC20-FZK-Haus.xlsx'
+if __name__ == "__main__":
+    import os
+    # Specify the path to your IFC file and the desired output Excel file path
+    # Using relative paths for better portability
+    ifc_path = os.path.join(os.path.dirname(__file__), 'AC20-FZK-Haus.ifc')
+    output_excel_path = os.path.join(os.path.dirname(__file__), 'AC20-FZK-Haus.xlsx')
 
-# Extract data and create the Excel file
-data = extract_ifc_data(ifc_path)
-create_excel(data, output_excel_path)
+    if os.path.exists(ifc_path):
+        # Extract data and create the Excel file
+        data = extract_ifc_data(ifc_path)
+        create_excel(data, output_excel_path)
+        print(f"Excel file created at {output_excel_path}")
+    else:
+        print(f"Error: IFC file not found at {ifc_path}")
