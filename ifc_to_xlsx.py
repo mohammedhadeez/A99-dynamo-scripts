@@ -1,6 +1,6 @@
 import ifcopenshell
 import pandas as pd
-
+import os
 
 def extract_ifc_data(ifc_path):
     # Load the IFC file
@@ -15,6 +15,9 @@ def extract_ifc_data(ifc_path):
 
         # Get all attributes and dynamic properties
         for attr in element.__dict__.keys():
+            # Optimization: Skip 'id' and 'type' to avoid costly exception handling and bound method calls
+            if attr in ('id', 'type'):
+                continue
             try:
                 value = getattr(element, attr)
                 if value is not None:
@@ -49,11 +52,14 @@ def create_excel(data_dict, output_path):
     # Save the DataFrame to an Excel file
     df.to_excel(output_path, index=False)
 
+if __name__ == "__main__":
+    # Specify the path to your IFC file and the desired output Excel file path
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    ifc_path = os.path.join(base_dir, 'AC20-FZK-Haus.ifc')
+    output_excel_path = os.path.join(base_dir, 'AC20-FZK-Haus.xlsx')
 
-# Specify the path to your IFC file and the desired output Excel file path
-ifc_path = r'C:\Users\dvjak\Documents\GitHub\Utilities\AC20-FZK-Haus.ifc'
-output_excel_path = r'C:\Users\dvjak\Documents\GitHub\Utilities\AC20-FZK-Haus.xlsx'
-
-# Extract data and create the Excel file
-data = extract_ifc_data(ifc_path)
-create_excel(data, output_excel_path)
+    print(f"Processing {ifc_path}...")
+    # Extract data and create the Excel file
+    data = extract_ifc_data(ifc_path)
+    create_excel(data, output_excel_path)
+    print(f"Created {output_excel_path}")
